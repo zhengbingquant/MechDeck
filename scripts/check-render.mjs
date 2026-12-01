@@ -15,9 +15,37 @@ try {
     'Battroid',
     'Anatomy view',
     'Search components',
-    'COMPONENT INSPECTOR',
+    'Component inspector',
+    'Color theme',
+    'Speed',
+    'Fullscreen viewer',
+    'Pause transformation',
+    'launch-game',
   ]) {
     if (!html.includes(label)) throw new Error('Missing UI: ' + label);
+  }
+  const { default: PlayMode } = await server.ssrLoadModule('/app/PlayMode.tsx');
+  const gameHtml = renderToString(
+    createElement(PlayMode, {
+      onExit() {},
+      dark: false,
+      theme: 'system',
+      onTheme() {},
+    }),
+  );
+  for (const label of [
+    'Combat transformation',
+    'FIRE',
+    'MISSILE',
+    'STRIKE',
+    'BOOST',
+    'Pause game',
+    'Game controls',
+    'Game color theme',
+    'MOVE / TURN',
+  ]) {
+    if (!gameHtml.includes(label))
+      throw new Error('Missing game control: ' + label);
   }
   console.log(
     'PASS: App renders without exceptions; all primary controls and search are present.',

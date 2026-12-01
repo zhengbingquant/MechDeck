@@ -1,0 +1,845 @@
+.launch-game {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--primary);
+  border-radius: 5px;
+  background: var(--tint);
+  color: var(--primary);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.game-shell {
+  height: 100dvh;
+  min-height: 520px;
+  display: flex;
+  flex-direction: column;
+  background: var(--background);
+  color: var(--foreground);
+  overflow: hidden;
+}
+.game-header {
+  height: 62px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 0 22px;
+  background: var(--card);
+  border-bottom: 1px solid var(--border);
+  z-index: 5;
+}
+.game-header button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 42px;
+  height: 42px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--foreground);
+}
+.game-exit {
+  padding: 0 13px;
+  font-size: 14px;
+}
+.game-title strong {
+  display: block;
+  font-size: 15px;
+  letter-spacing: 1px;
+}
+.game-title strong span {
+  font-weight: 400;
+  color: var(--muted);
+}
+.game-title small {
+  display: block;
+  margin-top: 4px;
+  font: 12px var(--font-mono);
+  color: var(--muted);
+}
+.game-header-actions {
+  margin-left: auto;
+  display: flex;
+  gap: 7px;
+  align-items: center;
+}
+.game-theme {
+  width: 110px !important;
+  min-height: 42px !important;
+  background: var(--surface) !important;
+}
+.game-arena {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
+}
+.game-canvas {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+  cursor: crosshair;
+}
+.combat-hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  color: #f0fffc;
+  font-family: var(--font-mono);
+  text-shadow: 0 1px 4px #132634;
+}
+.combat-hud.damage-flash {
+  box-shadow: inset 0 0 100px #f3544666;
+}
+.pilot-status {
+  position: absolute;
+  top: 22px;
+  left: 24px;
+  width: 174px;
+  padding: 12px 14px;
+  background: #0e243acc;
+  border: 1px solid #a4cad344;
+  border-radius: 6px;
+}
+.pilot-status > div {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  margin-bottom: 5px;
+}
+.pilot-status strong {
+  font-size: 13px;
+}
+.pilot-status meter {
+  display: block;
+  width: 100%;
+  height: 8px;
+  margin-bottom: 12px;
+  background: #466472;
+  border: 0;
+  border-radius: 0;
+}
+.pilot-status meter:last-child {
+  margin-bottom: 0;
+}
+.pilot-status meter::-webkit-meter-bar {
+  background: #466472;
+  border: 0;
+  border-radius: 0;
+}
+.pilot-status meter::-webkit-meter-optimum-value {
+  background: #86e7c4;
+}
+.pilot-status .boost-meter::-webkit-meter-optimum-value {
+  background: #84ccf3;
+}
+.pilot-status meter::-moz-meter-bar {
+  background: #86e7c4;
+}
+.sortie-status {
+  position: absolute;
+  right: 24px;
+  top: 22px;
+  text-align: right;
+  background: #0e243ab8;
+  padding: 10px 14px;
+  border-radius: 5px;
+}
+.sortie-status strong {
+  font-size: 26px;
+  display: block;
+  letter-spacing: 2px;
+}
+.sortie-status > span {
+  display: block;
+  font-size: 13px;
+  color: #b4e7e3;
+  margin-top: 3px;
+}
+.sortie-status small {
+  display: block;
+  font-size: 12px;
+  margin-top: 7px;
+  opacity: 0.75;
+}
+.aim-reticle {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  color: #eefdfa;
+}
+.aim-reticle.locked {
+  color: #a2ffd4;
+}
+.aim-reticle.hit {
+  color: #fff3a6;
+}
+.aim-reticle.hit > svg {
+  transform: scale(1.4) rotate(45deg);
+}
+.aim-reticle small {
+  font-size: 12px;
+  letter-spacing: 2px;
+}
+.flight-readouts {
+  position: absolute;
+  left: 24px;
+  bottom: 45px;
+  display: flex;
+  gap: 24px;
+  font-size: 12px;
+}
+.flight-readouts strong {
+  font-size: 25px;
+  font-weight: 400;
+}
+.contact-radar {
+  position: absolute;
+  right: 24px;
+  bottom: 44px;
+  width: 112px;
+  text-align: center;
+  font-size: 12px;
+  color: #d7fff5;
+}
+.contact-radar svg {
+  display: block;
+  width: 100%;
+  border-radius: 50%;
+  background: #102d3d99;
+  fill: none;
+  stroke: #a1d4d94d;
+  stroke-width: 0.8;
+}
+.contact-radar > span {
+  display: block;
+  margin-top: 4px;
+  letter-spacing: 1px;
+}
+.game-banner {
+  position: absolute;
+  top: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 13px;
+  letter-spacing: 1.5px;
+  padding: 10px 14px;
+  border: 1px solid #94e5db55;
+  background: #102d3dcc;
+  white-space: nowrap;
+}
+.game-banner.warning {
+  color: #ffd089;
+}
+.desktop-controls-hint {
+  position: absolute;
+  bottom: 13px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 95%;
+  text-align: center;
+  font:
+    12px Arial,
+    sans-serif;
+  background: #122b3caa;
+  border-radius: 4px;
+  padding: 5px 10px;
+}
+.game-dock {
+  flex-shrink: 0;
+  background: var(--card);
+  border-top: 1px solid var(--border);
+  padding: 12px 22px 8px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 22px;
+}
+.game-mode-buttons {
+  display: flex;
+  gap: 7px;
+  flex: 1;
+}
+.game-mode-buttons button {
+  flex: 1;
+  min-height: 48px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  color: var(--muted);
+  background: var(--card);
+  padding: 8px 15px;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.game-mode-buttons button.active {
+  border-color: var(--primary);
+  background: var(--tint);
+  color: var(--primary);
+}
+.game-mode-buttons kbd {
+  font: 12px var(--font-mono);
+  margin-right: 12px;
+  opacity: 0.65;
+}
+.game-action-buttons {
+  display: flex;
+  gap: 7px;
+}
+.game-action-buttons button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 48px;
+  min-width: 90px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--foreground);
+  padding: 8px 13px;
+  touch-action: none;
+  user-select: none;
+  font-size: 13px;
+  font-weight: 600;
+}
+.game-action-buttons button:active {
+  filter: brightness(1.3);
+  border-color: var(--primary);
+}
+.game-action-buttons button[aria-disabled='true'] {
+  opacity: 0.4;
+}
+.game-action-buttons small {
+  font: 12px var(--font-mono);
+  opacity: 0.6;
+}
+.game-action-buttons .fire-action {
+  background: #c74737;
+  border-color: #c74737;
+  color: white;
+  min-width: 125px;
+}
+.game-action-buttons .missile-action {
+  border-color: #9e8551;
+}
+.game-form-note {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font: 12px var(--font-mono);
+  color: var(--muted);
+  letter-spacing: 1px;
+}
+.game-form-note > span:last-child {
+  margin-left: auto;
+  opacity: 0.8;
+}
+.touch-flight-controls {
+  display: none;
+}
+.game-overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: #0a172eb0;
+  backdrop-filter: blur(5px);
+  z-index: 6;
+}
+.game-dialog {
+  position: relative;
+  width: min(520px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 32px;
+  background: var(--card);
+  color: var(--foreground);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 20px 70px #0003;
+}
+.game-dialog > small {
+  font: 12px var(--font-mono);
+  letter-spacing: 1.3px;
+  color: var(--primary);
+}
+.game-dialog .game-dialog-title {
+  font-size: 32px;
+  line-height: 1.15;
+  margin: 13px 0 17px;
+  letter-spacing: -1px;
+  font-weight: 700;
+}
+.game-pause-dialog {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 51;
+  max-height: calc(100dvh - 32px);
+  outline: none;
+}
+.game-overlay-backdrop {
+  background: #0a172eb0;
+  backdrop-filter: blur(5px);
+}
+.game-dialog p {
+  font-size: 15px;
+  line-height: 1.65;
+  color: var(--muted);
+}
+.dialog-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 24px;
+}
+.dialog-actions button {
+  min-height: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--foreground);
+  padding: 10px 17px;
+  border-radius: 5px;
+  font-size: 14px;
+}
+.dialog-actions button.primary {
+  color: white;
+  background: #bd4536;
+  border-color: #bd4536;
+}
+.control-reference {
+  border-block: 1px solid var(--border);
+  margin: 16px 0;
+  padding: 8px 0;
+}
+.control-reference p {
+  font-size: 14px;
+  margin: 8px 0;
+}
+.control-reference b {
+  color: var(--foreground);
+}
+.dialog-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: none;
+  color: var(--muted);
+}
+@media (max-width: 1100px) {
+  .game-action-buttons small {
+    display: none;
+  }
+  .game-mode-buttons kbd {
+    margin-right: 7px;
+  }
+  .game-action-buttons button {
+    min-width: 76px;
+    padding-inline: 10px;
+  }
+  .game-action-buttons .fire-action {
+    min-width: 100px;
+  }
+  .game-dock {
+    gap: 8px 12px;
+  }
+  .game-mode-buttons button {
+    padding: 8px 10px;
+  }
+}
+@media (pointer: coarse), (max-width: 760px) {
+  .contact-radar {
+    right: auto;
+    left: 50%;
+    transform: translateX(-50%);
+    top: 16px;
+    bottom: auto;
+    width: 68px;
+  }
+  .touch-flight-controls {
+    position: absolute;
+    left: 16px;
+    right: 16px;
+    bottom: 14px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    pointer-events: none;
+  }
+  .game-stick-area {
+    text-align: center;
+    color: #e1f6ff;
+    font: 12px var(--font-mono);
+    text-shadow: 0 1px 4px #001629;
+  }
+  .game-stick {
+    width: 106px;
+    height: 106px;
+    min-width: 0;
+    padding: 0;
+    margin: 0 0 8px;
+    border: 1px solid #d3ecf766;
+    border-radius: 50%;
+    position: relative;
+    background: #132d464f;
+    pointer-events: auto;
+    touch-action: none;
+    user-select: none;
+  }
+  .stick-cross {
+    position: absolute;
+    width: 1px;
+    height: 64px;
+    background: #d3ecf73d;
+    top: 20px;
+    left: 52px;
+  }
+  .stick-cross::after {
+    content: '';
+    position: absolute;
+    width: 64px;
+    height: 1px;
+    background: #d3ecf73d;
+    top: 32px;
+    left: -32px;
+  }
+  .stick-knob {
+    display: block;
+    position: absolute;
+    top: 34px;
+    left: 34px;
+    width: 36px;
+    height: 36px;
+    border: 1px solid #d3ecf7aa;
+    border-radius: 50%;
+    background: #cdeefe66;
+  }
+  .altitude-buttons {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 24px;
+    pointer-events: auto;
+  }
+  .altitude-buttons button {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border: 1px solid #d3ecf766;
+    color: white;
+    background: #132d467d;
+    border-radius: 7px;
+    touch-action: none;
+  }
+  .desktop-controls-hint {
+    display: none;
+  }
+  .flight-readouts {
+    bottom: 153px;
+    left: 18px;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .flight-readouts strong {
+    font-size: 18px;
+  }
+}
+@media (max-width: 760px) {
+  .launch-game {
+    min-height: 34px;
+    padding: 0 9px;
+    font-size: 12px;
+  }
+  .launch-game svg {
+    width: 16px;
+  }
+  .topbar .header-actions {
+    gap: 5px;
+  }
+  .game-shell {
+    min-height: 600px;
+  }
+  .game-header {
+    height: 98px;
+    padding: 8px 13px;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .game-exit {
+    min-width: 40px !important;
+    padding: 0 9px;
+  }
+  .game-exit > span {
+    display: none;
+  }
+  .game-title strong {
+    font-size: 14px;
+  }
+  .game-title small {
+    font-size: 12px;
+  }
+  .game-header-actions {
+    margin-left: auto;
+    gap: 5px;
+  }
+  .game-header-actions .game-theme {
+    width: 90px !important;
+  }
+  .game-header-actions > button {
+    min-width: 36px;
+    height: 36px;
+  }
+  .game-header-actions {
+    flex-basis: 100%;
+    justify-content: flex-end;
+    margin-top: -3px;
+  }
+  .game-title {
+    flex: 1;
+  }
+  .pilot-status {
+    top: 13px;
+    left: 14px;
+    width: 130px;
+    padding: 8px 10px;
+  }
+  .pilot-status meter {
+    height: 6px;
+    margin-bottom: 8px;
+  }
+  .sortie-status {
+    right: 14px;
+    top: 13px;
+    padding: 8px 10px;
+  }
+  .sortie-status strong {
+    font-size: 21px;
+  }
+  .sortie-status small {
+    display: none;
+  }
+  .sortie-status > span {
+    font-size: 12px;
+  }
+  .game-banner {
+    top: 109px;
+    font-size: 12px;
+    padding: 7px 10px;
+    max-width: 95%;
+    letter-spacing: 0.5px;
+  }
+  .game-dock {
+    padding: 9px 12px 7px;
+    gap: 8px;
+  }
+  .game-mode-buttons {
+    flex-basis: 100%;
+  }
+  .game-mode-buttons button {
+    font-size: 13px;
+    min-height: 44px;
+  }
+  .game-mode-buttons kbd {
+    display: none;
+  }
+  .game-action-buttons {
+    width: 100%;
+  }
+  .game-action-buttons button {
+    flex: 1;
+    min-width: 0;
+    min-height: 46px;
+    font-size: 12px;
+    padding: 8px 5px;
+    gap: 5px;
+  }
+  .game-action-buttons .fire-action {
+    min-width: 0;
+    flex: 1.25;
+  }
+  .game-form-note {
+    font-size: 12px;
+    letter-spacing: 0.4px;
+  }
+  .game-dialog {
+    padding: 23px;
+  }
+  .game-dialog .game-dialog-title {
+    font-size: 27px;
+  }
+  .game-overlay {
+    padding: 12px;
+  }
+}
+@media (max-width: 480px) {
+  .topbar .wordmark strong {
+    display: none;
+  }
+}
+@media (max-height: 560px) {
+  .game-shell {
+    min-height: 320px;
+  }
+}
+@media (max-height: 560px) and (min-width: 560px) {
+  .game-shell {
+    min-height: 320px;
+  }
+  .game-header {
+    height: 48px;
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+  .game-header-actions {
+    flex-basis: auto;
+    margin-top: 0;
+  }
+  .game-dock {
+    padding: 7px 14px;
+    flex-wrap: nowrap;
+  }
+  .game-mode-buttons {
+    flex-basis: auto;
+  }
+  .game-mode-buttons button {
+    font-size: 12px;
+    min-height: 42px;
+    padding: 7px;
+  }
+  .game-mode-buttons kbd {
+    display: none;
+  }
+  .game-action-buttons {
+    width: auto;
+  }
+  .game-action-buttons button {
+    min-height: 42px;
+    min-width: 56px;
+    font-size: 12px;
+  }
+  .game-action-buttons .fire-action {
+    min-width: 64px;
+  }
+  .game-action-buttons svg {
+    display: none;
+  }
+  .game-banner {
+    top: 16px;
+  }
+  .flight-readouts {
+    bottom: 120px;
+  }
+  .game-form-note {
+    display: none;
+  }
+  .pilot-status {
+    top: 10px;
+    width: 140px;
+  }
+  .sortie-status {
+    top: 10px;
+  }
+  .game-title small {
+    display: none;
+  }
+  .game-stick {
+    width: 90px;
+    height: 90px;
+  }
+  .stick-knob {
+    top: 26px;
+    left: 26px;
+  }
+  .stick-cross {
+    top: 12px;
+    left: 44px;
+  }
+}
+@media (max-width: 360px) {
+  .pilot-status {
+    width: 110px;
+  }
+}
+@media (pointer: coarse) and (max-height: 560px) {
+  .game-banner:not(.warning) {
+    display: none;
+  }
+  .game-banner.warning {
+    top: 96px;
+  }
+}
+
+.physics-readouts {
+  position: absolute;
+  left: 24px;
+  top: 150px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: #d8f5ee;
+  font: 12px var(--font-mono, monospace);
+  text-shadow: 0 1px 3px #102239;
+}
+.stall-alert {
+  position: absolute;
+  top: 78px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: #ffdbad;
+  background: #532521dd;
+  padding: 8px 12px;
+  border: 1px solid #fc8b61;
+  border-radius: 5px;
+  font: 12px monospace;
+  white-space: nowrap;
+}
+.flight-assist-button {
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+@media (max-width: 700px) {
+  .physics-readouts {
+    left: 12px;
+    top: 124px;
+    gap: 4px;
+    font-size: 11px;
+  }
+  .physics-readouts span:nth-child(2),
+  .physics-readouts span:nth-child(5),
+  .physics-readouts span:nth-child(6) {
+    display: none;
+  }
+  .stall-alert {
+    top: 150px;
+    font-size: 10px;
+  }
+}

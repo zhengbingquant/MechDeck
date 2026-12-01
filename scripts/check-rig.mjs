@@ -1,8 +1,54 @@
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { createMecha, SYSTEMS } from '../app/mecha.ts';
+import { PHYSICS } from '../app/flightPhysics.ts';
 
 const rig = createMecha();
+rig.pose(0);
+const dimensions = new THREE.Box3();
+for (const p of rig.parts)
+  if (p.system === 'armor')
+    dimensions.union(
+      new THREE.Box3().setFromObject(rig.objects.get(p.id), true),
+    );
+const size = dimensions
+  .getSize(new THREE.Vector3())
+  .multiplyScalar(PHYSICS.modelScale);
+for (const [axis, reference] of [
+  ['x', 14.78],
+  ['y', 3.84],
+  ['z', 14.23],
+])
+  assert(
+    Math.abs(size[axis] / reference - 1) < 0.012,
+    'Fighter envelope stays within 1.2% of published dimensions',
+  );
+rig.flightControls(
+  { aileron: 1, rudder: 1, flap: 1, airbrake: 1, sweep: 1 },
+  0,
+);
+assert(
+  rig.bones['starboard-aileron-hinge'].rotation.x !==
+    rig.bones['port-aileron-hinge'].rotation.x,
+);
+assert(rig.bones['airbrake-hinge'].rotation.x < -0.8);
+assert(rig.bones['starboard-rudder-hinge'].rotation.y < -0.3);
+const swept = new THREE.Box3();
+for (const side of ['port', 'starboard'])
+  for (const name of ['wing', 'slat', 'flap', 'aileron'])
+    swept.union(
+      new THREE.Box3().setFromObject(rig.objects.get(`${side}-${name}`), true),
+    );
+assert(
+  Math.abs(swept.getSize(new THREE.Vector3()).x * PHYSICS.modelScale - 8.25) <
+    0.08,
+  'Swept wings match the published span',
+);
+rig.pose(0);
+assert(
+  Math.abs(rig.bones['airbrake-hinge'].rotation.x) < 1e-9,
+  'Studio reset neutralizes control surfaces',
+);
 const all = new Set(SYSTEMS.map((s) => s.id));
 assert.equal(all.size, 8);
 assert.equal(
@@ -38,6 +84,13 @@ for (let i = 0; i <= 200; i++) {
     assert.equal(item.mesh.geometry, item.geometry);
     assert.equal(item.mesh.parent, item.parent);
     assert(item.mesh.scale.equals(item.scale), 'No animated mesh scaling');
+  }
+  for (const bone of Object.values(rig.bones)) {
+    if (bone.userData.maximumExtension)
+      assert(
+        bone.userData.extension <= bone.userData.maximumExtension,
+        `${bone.name}: telescoping sleeves must remain engaged`,
+      );
   }
   if (i >= 100) {
     const floor = Math.min(

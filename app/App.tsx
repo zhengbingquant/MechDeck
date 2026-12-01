@@ -2,7 +2,9 @@ import {
   Component,
   Suspense,
   lazy,
+  useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -12,16 +14,21 @@ import {
   Box,
   Crosshair,
   Focus,
+  Gamepad2,
+  Home,
   Info,
   Layers3,
-  MoveUpRight,
+  Maximize,
+  Minimize,
+  Monitor,
+  Moon,
+  Pause,
   Plane,
-  RotateCcw,
+  Play,
   Search,
-  Shield,
-  SlidersHorizontal,
+  Settings2,
+  Sun,
   X,
-  ZoomIn,
 } from 'lucide-react';
 import { Slider } from '@/components/ui/slider';
 import { Switch } from '@/components/ui/switch';
@@ -35,6 +42,13 @@ import {
   ComboboxEmpty,
 } from '@/components/ui/combobox';
 import {
+  Select,
+  SelectTrigger,
+  SelectValue,
+  SelectContent,
+  SelectItem,
+} from '@/components/ui/select';
+import {
   Sheet,
   SheetContent,
   SheetTitle,
@@ -42,33 +56,20 @@ import {
 } from '@/components/ui/sheet';
 import type { ViewCommand } from './Scene';
 import { createMecha, SYSTEMS, type SystemId, type PartInfo } from './mecha';
+import { useTheme, type ThemeChoice } from './useTheme';
+import { transformationStage } from './playback';
+import './game.css';
 const Scene = lazy(() => import('./Scene'));
-
+const PlayMode = lazy(() => import('./PlayMode'));
 const MODES = [
-  {
-    name: 'Fighter',
-    label: 'AERODYNAMIC',
-    value: 0,
-    icon: Plane,
-    description:
-      'Swept-wing flight configuration. Limbs stowed; twin engine nacelles aligned for forward thrust.',
-  },
-  {
-    name: 'GERWALK',
-    label: 'TRANSITIONAL',
-    value: 0.5,
-    icon: ArrowDownToLine,
-    description:
-      'Lift-assisted ground configuration. Legs deploy forward, arms unfold, and the wings stay extended.',
-  },
-  {
-    name: 'Battroid',
-    label: 'BIPEDAL',
-    value: 1,
-    icon: Box,
-    description:
-      'Ground-combat configuration. Wings fold into the backpack, the torso pivots upright, and the sensor head rises.',
-  },
+  { name: 'Fighter', value: 0, icon: Plane },
+  { name: 'GERWALK', value: 0.5, icon: ArrowDownToLine },
+  { name: 'Battroid', value: 1, icon: Box },
+];
+const THEMES = [
+  { value: 'system', label: 'System' },
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
 ];
 class ViewBoundary extends Component<
   { children: ReactNode },
@@ -91,39 +92,69 @@ class ViewBoundary extends Component<
     );
   }
 }
-
 export default function App() {
+  const [playing, setPlaying] = useState(false);
   const rig = useMemo(() => createMecha(), []);
+  const { choice, setChoice, dark } = useTheme();
   const [progress, setProgress] = useState(0),
     [actual, setActual] = useState(0);
+  const [speed, setSpeed] = useState(1),
+    [paused, setPaused] = useState(false);
   const [anatomy, setAnatomy] = useState(false),
-    [opacity, setOpacity] = useState(18);
+    [opacity, setOpacity] = useState(16),
+    [joints, setJoints] = useState(false);
+  const [surfaceTest, setSurfaceTest] = useState(0);
   const [systems, setSystems] = useState<Set<SystemId>>(
     () => new Set(SYSTEMS.map((s) => s.id)),
   );
-  const [selected, setSelected] = useState<string | null>(null),
-    [mobilePanel, setMobilePanel] = useState<'systems' | 'inspect' | null>(
-      null,
-    );
-  const [about, setAbout] = useState(false);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [panel, setPanel] = useState<'systems' | 'inspect' | null>(null);
+  const [about, setAbout] = useState(false),
+    [immersive, setImmersive] = useState(false);
+  const shell = useRef<HTMLDivElement>(null);
   const [command, setCommand] = useState<ViewCommand>({ id: 0, type: 'reset' });
   const part = rig.parts.find((p) => p.id === selected);
-  const mode = actual < 25 ? MODES[0] : actual < 75 ? MODES[1] : MODES[2];
-  const transitioning = Math.abs(actual - progress * 100) > 1;
+  const moving = Math.abs(actual - progress) > 0.00001;
+  const mode = actual < 0.25 ? MODES[0] : actual < 0.75 ? MODES[1] : MODES[2];
+  const status = moving ? (paused ? 'PAUSED' : 'TRANSFORMING') : 'LOCKED';
+  useEffect(() => {
+    const change = () => {
+      if (!document.fullscreenElement) setImmersive(false);
+    };
+    document.addEventListener('fullscreenchange', change);
+    return () => document.removeEventListener('fullscreenchange', change);
+  }, []);
   function view(type: ViewCommand['type'], id?: string) {
     setCommand((c) => ({ id: c.id + 1, type, part: id }));
+  }
+  function changeMode(value: number) {
+    setProgress(value);
+    setPaused(false);
+  }
+  async function fullscreen() {
+    if (immersive) {
+      setImmersive(false);
+      if (document.fullscreenElement) await document.exitFullscreen();
+      return;
+    }
+    setImmersive(true);
+    try {
+      if (shell.current?.requestFullscreen)
+        await shell.current.requestFullscreen();
+    } catch {
+      /* Immersive layout also works where native fullscreen is unavailable. */
+    }
   }
   function select(id: string, focus = false) {
     const item = rig.parts.find((p) => p.id === id);
     if (!item) return;
     setSelected(id);
+    setPanel('inspect');
     if (item.system !== 'armor') {
       setAnatomy(true);
       setSystems((old) => new Set([...old, item.system as SystemId]));
     }
     if (focus) view('focus', id);
-    if (window.matchMedia('(max-width: 800px)').matches)
-      setMobilePanel('inspect');
   }
   function toggleSystem(id: SystemId, enabled: boolean) {
     setSystems((old) => {
@@ -135,181 +166,147 @@ export default function App() {
     if (enabled) setAnatomy(true);
     if (!enabled && part?.system === id) setSelected(null);
   }
-  function changeMode(value: number) {
-    setProgress(value);
-    view('reset');
+  function toggleAnatomy(value: boolean) {
+    setAnatomy(value);
+    if (!value && part?.system !== 'armor') setSelected(null);
   }
-  const partDetail = (item?: PartInfo) => (
-    <div className="part-detail">
-      {item ? (
-        <>
-          <div className="part-category">
-            <span className="red-dot" />
-            {item.system === 'armor'
-              ? 'EXTERNAL ASSEMBLY'
-              : SYSTEMS.find((s) => s.id === item.system)?.code +
-                ' / INTERNAL SYSTEM'}
-          </div>
-          <h3>{item.name}</h3>
-          <p>{item.description}</p>
-          <dl>
-            <div>
-              <dt>Location</dt>
-              <dd>{item.location}</dd>
+  if (playing)
+    return (
+      <ViewBoundary>
+        <Suspense
+          fallback={
+            <div className="app-shell canvas-fallback">
+              Loading flight controls…
             </div>
-            <div>
-              <dt>Construction</dt>
-              <dd>{item.material}</dd>
-            </div>
-          </dl>
-          <button
-            className="outline-button full"
-            onClick={() => view('focus', item.id)}
-          >
-            <Focus size={16} /> Focus on component <ArrowUpRight size={15} />
-          </button>
-          <button className="clear-selection" onClick={() => setSelected(null)}>
-            Clear selection
-          </button>
-        </>
-      ) : (
-        <>
-          <div className="inspection-glyph">
-            <Crosshair size={29} strokeWidth={1.2} />
-          </div>
-          <h3>Every part has a purpose.</h3>
-          <p>
-            Select a component on the model to explore its construction and role
-            in the transformation.
-          </p>
-          <span className="small-hint">
-            <MoveUpRight size={14} /> Click or tap a part to inspect
-          </span>
-        </>
-      )}
-    </div>
-  );
-  const systemsPanel = (
-    <div className="systems-content">
-      <div className="section-heading">
-        <span>INTERNAL SYSTEMS</span>
-        <span className="count-tag">{systems.size} / 8</span>
-      </div>
-      <div className="systems-list">
-        {SYSTEMS.map((s) => (
-          <label className="system-row" key={s.id}>
-            <Checkbox
-              checked={systems.has(s.id)}
-              onCheckedChange={(v) => toggleSystem(s.id, Boolean(v))}
-              aria-label={s.name}
-            />
-            <span className="system-color" style={{ background: s.color }} />
-            <span>{s.name}</span>
-          </label>
-        ))}
-      </div>
-      <div className="system-actions">
-        <button
-          onClick={() => {
-            setSystems(new Set(SYSTEMS.map((s) => s.id)));
-            setAnatomy(true);
-          }}
+          }
         >
-          Show all
-        </button>
-        <span>·</span>
-        <button
-          onClick={() => {
-            setSystems(new Set());
-            if (part?.system !== 'armor') setSelected(null);
-          }}
-        >
-          Hide all
-        </button>
-      </div>
-      <div className="opacity-control">
-        <div>
-          <label id="opacity-label">Armor opacity</label>
-          <span>{opacity}%</span>
-        </div>
-        <Slider
-          aria-labelledby="opacity-label"
-          value={[opacity]}
-          min={5}
-          max={50}
-          step={1}
-          onValueChange={(v) => setOpacity(Array.isArray(v) ? v[0] : v)}
-        />
-        <p>Lower opacity reveals more of the internal frame.</p>
-      </div>
-    </div>
-  );
+          <PlayMode
+            onExit={() => setPlaying(false)}
+            dark={dark}
+            theme={choice}
+            onTheme={setChoice}
+          />
+        </Suspense>
+      </ViewBoundary>
+    );
   return (
-    <div className="app-shell">
+    <div ref={shell} className={`app-shell ${immersive ? 'immersive' : ''}`}>
       <header className="topbar">
-        <a className="wordmark" href="./" aria-label="Variable Works home">
+        <div className="wordmark">
           <span className="brand-icon">
             V<span>/</span>
           </span>
-          <span>
-            VARIABLE<span className="wordmark-light"> / WORKS</span>
-          </span>
-        </a>
-        <div className="project-label">
-          INTERACTIVE TECHNICAL ARCHIVE <span>—</span> 001
+          <strong>
+            VARIABLE<span> / WORKS</span>
+          </strong>
         </div>
-        <button className="about-button" onClick={() => setAbout(true)}>
-          <Info size={16} />
-          <span>Field notes</span>
-        </button>
+        <div className="part-search">
+          <Search size={17} />
+          <Combobox
+            items={rig.parts}
+            itemToStringLabel={(p) => p.name}
+            value={part ?? null}
+            onValueChange={(v) => {
+              if (v) select(v.id, true);
+              else setSelected(null);
+            }}
+          >
+            <ComboboxInput
+              aria-label="Search components"
+              placeholder="Find a component..."
+              showTrigger={false}
+              showClear
+              className="component-search"
+            />
+            <ComboboxContent className="search-results">
+              <ComboboxEmpty>No matching components.</ComboboxEmpty>
+              <ComboboxList>
+                {(item: PartInfo) => (
+                  <ComboboxItem key={item.id} value={item}>
+                    <div>
+                      <strong>{item.name}</strong>
+                      <small>
+                        {item.system === 'armor'
+                          ? 'Exterior assembly'
+                          : SYSTEMS.find((s) => s.id === item.system)?.name}
+                      </small>
+                    </div>
+                  </ComboboxItem>
+                )}
+              </ComboboxList>
+            </ComboboxContent>
+          </Combobox>
+        </div>
+        <div className="header-actions">
+          <button className="launch-game" onClick={() => setPlaying(true)}>
+            <Gamepad2 size={18} />
+            <span>Play</span>
+          </button>
+          <Select
+            items={THEMES}
+            value={choice}
+            onValueChange={(v) => {
+              if (v) setChoice(v as ThemeChoice);
+            }}
+          >
+            <SelectTrigger aria-label="Color theme" className="theme-select">
+              {choice === 'system' ? (
+                <Monitor size={16} />
+              ) : dark ? (
+                <Moon size={16} />
+              ) : (
+                <Sun size={16} />
+              )}
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent align="end">
+              {THEMES.map((t) => (
+                <SelectItem key={t.value} value={t.value}>
+                  {t.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <button
+            className="icon-button"
+            aria-label="Field notes"
+            title="Field notes"
+            onClick={() => setAbout(true)}
+          >
+            <Info size={18} />
+          </button>
+        </div>
       </header>
-      <main className="workspace">
+      <main className={`workspace ${panel ? 'panel-open' : ''}`}>
         <div className="main-column">
-          <section className="craft-heading">
-            <div>
-              <div className="eyebrow">
-                <span className="red-line" /> VARIABLE FIGHTER / ANATOMY
-                EXPLORER
-              </div>
-              <h1>
-                VF-1J<span className="model-caption">MACROSS</span>
-              </h1>
-              <p>One airframe. Three configurations.</p>
-            </div>
-            <div className="craft-badge">
-              <span className="status-dot" /> MODEL READY
-              <span className="badge-sub">ORIGINAL PROCEDURAL DESIGN</span>
-            </div>
-          </section>
           <section className="viewer" aria-label="Mecha model viewer">
-            <div className="viewer-topline">
-              <div className="viewport-label">
-                <span className="status-dot" />
-                {anatomy ? 'ANATOMY VIEW' : 'EXTERIOR VIEW'}
-                <span className="view-separator">/</span>
-                <span className="view-mode">{mode.name.toUpperCase()}</span>
+            <div className="viewer-heading">
+              <div>
+                <div className="eyebrow">
+                  VARIABLE FIGHTER / ANATOMY EXPLORER
+                </div>
+                <h1>
+                  VF-1J <span>{mode.name.toUpperCase()}</span>
+                </h1>
               </div>
               <div className="view-tools">
                 <button
-                  title="Front view"
-                  aria-label="Front view"
-                  onClick={() => view('front')}
+                  className={joints ? 'active' : ''}
+                  aria-label="Show joint guides"
+                  aria-pressed={joints}
+                  title="Joint guides"
+                  onClick={() => setJoints(!joints)}
                 >
-                  <Focus size={17} />
+                  <Crosshair size={18} />
                 </button>
                 <button
-                  title="Top view"
-                  aria-label="Top view"
-                  onClick={() => view('top')}
+                  aria-label={
+                    immersive ? 'Exit fullscreen' : 'Fullscreen viewer'
+                  }
+                  title={immersive ? 'Exit fullscreen' : 'Fullscreen viewer'}
+                  onClick={fullscreen}
                 >
-                  <Layers3 size={17} />
-                </button>
-                <button
-                  title="Reset camera"
-                  aria-label="Reset camera"
-                  onClick={() => view('reset')}
-                >
-                  <RotateCcw size={17} />
+                  {immersive ? <Minimize size={18} /> : <Maximize size={18} />}
                 </button>
               </div>
             </div>
@@ -325,6 +322,11 @@ export default function App() {
                   <Scene
                     rig={rig}
                     progress={progress}
+                    speed={speed}
+                    paused={paused}
+                    dark={dark}
+                    joints={joints}
+                    surfaceTest={surfaceTest}
                     anatomy={anatomy}
                     systems={systems}
                     selected={selected}
@@ -336,236 +338,335 @@ export default function App() {
                 </Suspense>
               </ViewBoundary>
             </div>
-            <div className="viewer-caption">
-              <span>
-                VF-1J <span className="caption-divider">/</span>{' '}
-                {anatomy ? 'SYSTEMS CUTAWAY' : 'AIRFRAME STUDY'}
-              </span>
-              <span className="model-number">01 — 03</span>
+            <div className="viewer-legend">
+              <span className="status-dot" />
+              {anatomy ? 'SYSTEMS CUTAWAY' : 'EXTERIOR VIEW'}
+              <span className="legend-separator">/</span>
+              <span>{rig.parts.length} COMPONENTS</span>
             </div>
             <div className="orbit-hint">
-              <span>
-                <RotateCcw size={13} /> Drag to orbit
-              </span>
-              <span>
-                <ZoomIn size={13} /> Scroll / pinch to zoom
-              </span>
+              Drag to orbit <span>·</span> Scroll or pinch to zoom
             </div>
+            <button
+              className="cube-home icon-button"
+              title="Home view / fit airframe"
+              aria-label="Home view / fit airframe"
+              onClick={() => view('reset')}
+            >
+              <Home size={17} />
+            </button>
           </section>
           <section
             className="transformation-panel"
             aria-label="Transformation controls"
           >
-            <div className="transform-header">
-              <span className="section-heading">CONFIGURATION</span>
-              <span
-                className={`transform-status ${transitioning ? 'active' : ''}`}
-              >
-                <span className="status-dot" />
-                {transitioning ? 'TRANSFORMING' : 'CONFIGURATION LOCKED'}
-              </span>
-            </div>
-            <div className="mode-buttons">
-              {MODES.map((m, i) => (
-                <button
-                  key={m.name}
-                  className={`mode-button ${progress === m.value ? 'selected' : ''}`}
-                  onClick={() => changeMode(m.value)}
-                  aria-pressed={progress === m.value}
-                >
-                  <m.icon size={23} strokeWidth={1.5} />
-                  <span>
+            <div className="mode-row">
+              <div className="mode-buttons">
+                {MODES.map((m, i) => (
+                  <button
+                    key={m.name}
+                    className={`mode-button ${progress === m.value ? 'selected' : ''}`}
+                    onClick={() => changeMode(m.value)}
+                    aria-pressed={progress === m.value}
+                  >
+                    <m.icon size={19} />
                     <strong>{m.name}</strong>
-                    <small>{m.label}</small>
-                  </span>
-                  <span className="mode-index">0{i + 1}</span>
+                    <small>0{i + 1}</small>
+                  </button>
+                ))}
+              </div>
+              <div className="display-options">
+                <label htmlFor="anatomy-toggle">
+                  <Layers3 size={17} />
+                  <span>Anatomy</span>
+                  <Switch
+                    id="anatomy-toggle"
+                    checked={anatomy}
+                    onCheckedChange={toggleAnatomy}
+                    aria-label="Anatomy view"
+                  />
+                </label>
+                <button
+                  className={panel === 'systems' ? 'active' : ''}
+                  onClick={() =>
+                    setPanel(panel === 'systems' ? null : 'systems')
+                  }
+                  aria-expanded={panel === 'systems'}
+                >
+                  <Settings2 size={17} />
+                  <span>Systems</span>
                 </button>
-              ))}
+                <button
+                  className={panel === 'inspect' ? 'active' : ''}
+                  onClick={() =>
+                    setPanel(panel === 'inspect' ? null : 'inspect')
+                  }
+                  aria-label="Component inspector"
+                  aria-expanded={panel === 'inspect'}
+                >
+                  <Crosshair size={17} />
+                  <span>Inspect</span>
+                </button>
+              </div>
             </div>
-            <div className="transform-track">
-              <Slider
-                aria-label="Transformation progress"
-                value={[progress * 100]}
-                min={0}
-                max={100}
-                step={1}
-                onValueChange={(v) =>
-                  setProgress((Array.isArray(v) ? v[0] : v) / 100)
+            <div className="playback-row">
+              <button
+                className="play-button"
+                aria-label={
+                  paused ? 'Resume transformation' : 'Pause transformation'
                 }
-              />
-              <span className="track-value">
-                {actual.toString().padStart(3, '0')}
+                disabled={!moving}
+                onClick={() => setPaused(!paused)}
+              >
+                {paused || !moving ? <Play size={17} /> : <Pause size={17} />}
+              </button>
+              <div className="timeline">
+                <Slider
+                  aria-label="Transformation progress"
+                  value={[progress * 100]}
+                  min={0}
+                  max={100}
+                  step={0.1}
+                  onValueChange={(v) => {
+                    setProgress((Array.isArray(v) ? v[0] : v) / 100);
+                    setPaused(false);
+                  }}
+                />
+                <div className="timeline-marks">
+                  <span>FIGHTER</span>
+                  <span>GERWALK</span>
+                  <span>BATTROID</span>
+                </div>
+              </div>
+              <output className="progress-readout">
+                {Math.round(actual * 100)
+                  .toString()
+                  .padStart(3, '0')}
                 <span>%</span>
-              </span>
+              </output>
+              <div className="speed-control">
+                <div>
+                  <span id="speed-label">Speed</span>
+                  <output>{speed.toFixed(2).replace(/0$/, '')}×</output>
+                </div>
+                <Slider
+                  aria-labelledby="speed-label"
+                  value={[speed]}
+                  min={0.1}
+                  max={3}
+                  step={0.05}
+                  onValueChange={(v) => setSpeed(Array.isArray(v) ? v[0] : v)}
+                />
+              </div>
             </div>
-            <div className="mobile-anatomy">
-              <label htmlFor="mobile-cutaway">
-                <Layers3 size={17} />
-                Anatomy view
-              </label>
-              <Switch
-                id="mobile-cutaway"
-                checked={anatomy}
-                onCheckedChange={setAnatomy}
-              />
-              <button
-                className={mobilePanel === 'systems' ? 'active' : ''}
-                onClick={() =>
-                  setMobilePanel(mobilePanel === 'systems' ? null : 'systems')
-                }
-              >
-                <SlidersHorizontal size={16} /> Systems
-              </button>
-              <button
-                aria-label="Inspect selected part"
-                className={mobilePanel === 'inspect' ? 'active' : ''}
-                onClick={() =>
-                  setMobilePanel(mobilePanel === 'inspect' ? null : 'inspect')
-                }
-              >
-                <Crosshair size={18} />
-              </button>
+            <div className="transform-caption">
+              <span className={moving ? 'moving' : ''}>
+                <span className="status-dot" />
+                {status}
+              </span>
+              <span>
+                {moving
+                  ? transformationStage(actual)
+                  : `${mode.name} configuration · Orbit freely, including during transformation`}
+              </span>
             </div>
           </section>
         </div>
-        <aside className="sidebar" aria-label="Model controls and inspection">
-          <div className="explore-heading">
-            <h2>Explore the airframe</h2>
-            <span>{rig.parts.length} COMPONENTS</span>
-          </div>
-          <div className="part-search">
-            <Search size={17} />
-            <Combobox
-              items={rig.parts}
-              itemToStringLabel={(p) => p.name}
-              value={part ?? null}
-              onValueChange={(v) => {
-                if (v) select(v.id, true);
-                else setSelected(null);
-              }}
+        <aside
+          className="sidebar"
+          hidden={!panel}
+          aria-label="Model controls and inspection"
+        >
+          <div className="panel-heading">
+            <h2>
+              {panel === 'systems'
+                ? 'Anatomy & mechanisms'
+                : 'Component inspector'}
+            </h2>
+            <button
+              className="icon-button"
+              aria-label="Close side panel"
+              onClick={() => setPanel(null)}
             >
-              <ComboboxInput
-                aria-label="Search components"
-                placeholder="Find a component…"
-                showTrigger={false}
-                showClear
-                className="component-search"
-              />
-              <ComboboxContent className="search-results">
-                <ComboboxEmpty>No matching components.</ComboboxEmpty>
-                <ComboboxList>
-                  {(item: PartInfo) => (
-                    <ComboboxItem key={item.id} value={item}>
-                      <span className="search-result-text">
-                        <strong>{item.name}</strong>
-                        <small>
-                          {item.system === 'armor'
-                            ? 'Exterior armor'
-                            : SYSTEMS.find((s) => s.id === item.system)?.name}
-                        </small>
-                      </span>
-                    </ComboboxItem>
-                  )}
-                </ComboboxList>
-              </ComboboxContent>
-            </Combobox>
+              <X size={18} />
+            </button>
           </div>
-          <section className="anatomy-card">
-            <div className="anatomy-heading">
-              <span className="anatomy-icon">
-                <Layers3 size={21} />
-              </span>
-              <div>
-                <h3>Anatomy view</h3>
-                <p>See beneath the armor.</p>
+          {panel === 'systems' ? (
+            <div className="systems-content">
+              <div className="panel-toggle">
+                <div>
+                  <strong>Cutaway armor</strong>
+                  <p>Reveal the systems inside.</p>
+                </div>
+                <Switch
+                  checked={anatomy}
+                  onCheckedChange={toggleAnatomy}
+                  aria-label="Cutaway armor"
+                />
               </div>
-              <Switch
-                aria-label="Anatomy view"
-                checked={anatomy}
-                onCheckedChange={setAnatomy}
-              />
+              <div className="panel-toggle">
+                <div>
+                  <strong>Joint guides</strong>
+                  <p>Highlight hinge axes and pivot centers.</p>
+                </div>
+                <Switch
+                  checked={joints}
+                  onCheckedChange={setJoints}
+                  aria-label="Joint guides"
+                />
+              </div>
+              <div className="opacity-control">
+                <div>
+                  <span id="surface-test-label">Control surface check</span>
+                  <output>{surfaceTest}%</output>
+                </div>
+                <Slider
+                  aria-labelledby="surface-test-label"
+                  value={[surfaceTest]}
+                  min={-100}
+                  max={100}
+                  step={5}
+                  onValueChange={(v) =>
+                    setSurfaceTest(Array.isArray(v) ? v[0] : v)
+                  }
+                />
+                <button onClick={() => setSurfaceTest(0)}>Neutral</button>
+              </div>
+              <p className="panel-note">
+                Exercise flaps, ailerons, rudders, slats and airbrake. Surfaces
+                center before the backpack folds.
+              </p>
+              <div className="section-heading">
+                <span>INTERNAL SYSTEMS</span>
+                <span>{systems.size} / 8</span>
+              </div>
+              {SYSTEMS.map((s) => (
+                <label className="system-row" key={s.id}>
+                  <Checkbox
+                    checked={systems.has(s.id)}
+                    onCheckedChange={(v) => toggleSystem(s.id, Boolean(v))}
+                    aria-label={s.name}
+                  />
+                  <span
+                    className="system-color"
+                    style={{ background: s.color }}
+                  />
+                  <span>{s.name}</span>
+                </label>
+              ))}
+              <div className="system-actions">
+                <button
+                  onClick={() => {
+                    setSystems(new Set(SYSTEMS.map((s) => s.id)));
+                    setAnatomy(true);
+                  }}
+                >
+                  Show all
+                </button>
+                <button
+                  onClick={() => {
+                    setSystems(new Set());
+                    if (part?.system !== 'armor') setSelected(null);
+                  }}
+                >
+                  Hide all
+                </button>
+              </div>
+              <div className="opacity-control">
+                <div>
+                  <span id="opacity-label">Armor opacity</span>
+                  <output>{opacity}%</output>
+                </div>
+                <Slider
+                  aria-labelledby="opacity-label"
+                  value={[opacity]}
+                  min={5}
+                  max={50}
+                  step={1}
+                  onValueChange={(v) => setOpacity(Array.isArray(v) ? v[0] : v)}
+                />
+              </div>
+              <p className="panel-note">
+                Slow playback to 0.1× to inspect the clearance sequence. Joint
+                guides remain available with the armor on.
+              </p>
             </div>
-            {systemsPanel}
-          </section>
-          <section className="inspection-panel">
-            <div className="section-heading">
-              <span>COMPONENT INSPECTOR</span>
-              <Crosshair size={15} />
+          ) : (
+            <div className="part-detail">
+              {part ? (
+                <>
+                  <div className="eyebrow">
+                    {part.system === 'armor'
+                      ? 'EXTERNAL ASSEMBLY'
+                      : 'INTERNAL SYSTEM'}
+                  </div>
+                  <h3>{part.name}</h3>
+                  <p>{part.description}</p>
+                  <dl>
+                    <div>
+                      <dt>Location</dt>
+                      <dd>{part.location}</dd>
+                    </div>
+                    <div>
+                      <dt>Construction</dt>
+                      <dd>{part.material}</dd>
+                    </div>
+                  </dl>
+                  <button
+                    className="outline-button"
+                    onClick={() => view('focus', part.id)}
+                  >
+                    <Focus size={16} /> Focus on component{' '}
+                    <ArrowUpRight size={15} />
+                  </button>
+                  <button
+                    className="clear-selection"
+                    onClick={() => setSelected(null)}
+                  >
+                    Clear selection
+                  </button>
+                </>
+              ) : (
+                <>
+                  <Crosshair size={36} strokeWidth={1} />
+                  <h3>Inspect the airframe</h3>
+                  <p>
+                    Click any armor panel, joint, or internal component. Search
+                    above to locate a part by name.
+                  </p>
+                </>
+              )}
             </div>
-            {partDetail(part)}
-          </section>
-          <div className="sidebar-footer">
-            <Shield size={15} />
-            <span>
-              One connected airframe.
-              <br />
-              Every configuration, the same parts.
-            </span>
-          </div>
+          )}
         </aside>
-        {mobilePanel && (
-          <section
-            className="mobile-detail-panel"
-            aria-label={
-              mobilePanel === 'systems'
-                ? 'Internal systems'
-                : 'Component inspector'
-            }
-          >
-            <div className="mobile-detail-heading">
-              <strong>
-                {mobilePanel === 'systems'
-                  ? 'Internal systems'
-                  : 'Component inspector'}
-              </strong>
-              <button
-                aria-label="Close panel"
-                onClick={() => setMobilePanel(null)}
-              >
-                <X size={19} />
-              </button>
-            </div>
-            {mobilePanel === 'systems' ? systemsPanel : partDetail(part)}
-          </section>
-        )}
       </main>
-      <footer className="site-footer">
-        <span>
-          VARIABLE WORKS <span>/</span> VF-1J TECHNICAL ARCHIVE
-        </span>
-        <span>
-          <span className="status-dot" /> REAL-TIME 3D{' '}
-          <span className="footer-divider">·</span> REACT + THREE.JS
-        </span>
-      </footer>
       <Sheet open={about} onOpenChange={setAbout}>
-        <SheetContent className="field-notes" side="right">
-          <div className="eyebrow">ARCHIVE 001 / FIELD NOTES</div>
-          <SheetTitle>One transforming airframe.</SheetTitle>
+        <SheetContent className="field-notes">
+          <div className="eyebrow">VF-1J / FIELD NOTES</div>
+          <SheetTitle>Explore the transformation.</SheetTitle>
           <SheetDescription>
-            This stylized procedural study explores the mechanics of a variable
-            fighter. It is an original geometry concept, not an official or
-            licensed replica.
+            A procedural mechanical study with one persistent airframe and
+            visible articulated joints.
           </SheetDescription>
-          <div className="notes-body">
-            {MODES.map((m) => (
-              <div key={m.name}>
-                <m.icon size={23} />
-                <h3>{m.name}</h3>
-                <p>{m.description}</p>
-              </div>
-            ))}
-            <p className="notes-help">
-              Use the mode buttons for a complete transition, or scrub the
-              slider to study a joint halfway through. Turn on Anatomy view to
-              reveal eight independently selectable systems. Search any
-              component to bring it into focus.
-            </p>
-            <p className="notes-help">
-              Designed as a stylized mechanical study. Dimensions and systems
-              are illustrative, not engineering specifications.
-            </p>
-          </div>
+          <p>
+            Choose Fighter, GERWALK, or Battroid, or scrub the transformation
+            timeline. Adjust speed from 0.1× to 3× and pause at any point.
+            Dragging the view always remains available.
+          </p>
+          <p>
+            The view cube snaps to faces, edges, and corners. Home fits the
+            entire transformation envelope. Mode changes preserve your camera.
+          </p>
+          <p>
+            Anatomy reveals eight systems independently. Joint guides highlight
+            pivot axes. Search a component to focus it and open its description.
+          </p>
+          <p>
+            This procedural VF-1J study uses Bandai reference dimensions. The
+            playable mode integrates aerodynamic forces, engine thrust and
+            rotational inertia. Interior systems and aerodynamic coefficients
+            remain estimates; this is not a certified replica or flight model.
+          </p>
         </SheetContent>
       </Sheet>
     </div>
